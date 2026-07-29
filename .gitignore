@@ -1,23 +1,33 @@
-HELP.md
+# Сборка Maven
 target/
 .mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
 !**/src/test/**/target/
 
-### STS ###
+# Логи и временные файлы
+*.log
+*.tmp
+
+# Секреты, пароли и локальные конфигурации
+.env
+application-local.properties
+application-local.yml
+
+### IntelliJ IDEA ###
+.idea/
+out/
+*.iws
+*.iml
+*.ipr
+
+### Eclipse / STS ###
 .apt_generated
 .classpath
 .factorypath
 .project
-.settings
+.settings/
 .springBeans
 .sts4-cache
-
-### IntelliJ IDEA ###
-.idea
-*.iws
-*.iml
-*.ipr
 
 ### NetBeans ###
 /nbproject/private/
@@ -31,3 +41,7 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Операционные системы ###
+.DS_Store
+Thumbs.db
