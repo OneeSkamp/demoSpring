@@ -3,7 +3,7 @@ package com.example.demo.exception;
 import com.example.demo.reservation.dto.Reservation;
 import lombok.Getter;
 
-public class ReservationConflictException extends RuntimeException{
+public class ReservationConflictException extends RuntimeException {
     @Getter
     private final Reservation reservation;
 

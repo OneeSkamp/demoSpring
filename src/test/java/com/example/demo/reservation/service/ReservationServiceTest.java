@@ -7,6 +7,7 @@ import com.example.demo.reservation.enums.ReservationStatus;
 import com.example.demo.reservation.mapper.ReservationMapper;
 import com.example.demo.reservation.repository.ReservationRepository;
 import jakarta.persistence.EntityExistsException;
+import org.aspectj.apache.bcel.Repository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -15,7 +16,9 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -127,26 +130,38 @@ class ReservationServiceTest {
         verifyNoInteractions(reservationMapper);
     }
 
-//    @Test
-//    void shouldThrowExceptionWhenReservationHasConflict() {
-//        Reservation reservation = new Reservation(
-//                null,
-//                10L,
-//                5L,
-//                LocalDate.now(),
-//                LocalDate.now().plusDays(3),
-//                null
-//        );
-//
-//        ReservationConflictException exception = assertThrows(ReservationConflictException.class, () -> {
-//                    service.createReservation(reservation);
-//                }
-//        );
-//
-//        assertEquals("Reservation null has conflict", exception.getMessage());
-//        verifyNoInteractions(repository);
-//        verifyNoInteractions(reservationMapper);
-//    }
+    @Test
+    void shouldThrowExceptionWhenRoomAlreadyReserved() {
+        Reservation reservation = new Reservation(
+                null,
+                10L,
+                5L,
+                LocalDate.now(),
+                LocalDate.now().plusDays(3),
+                null
+        );
+
+        when(repository.findConflictReservations(
+                anyLong(),
+                any(),
+                any(),
+                eq(ReservationStatus.APPROVED)
+        )).thenReturn(List.of(1L));
+
+        ReservationConflictException exception = assertThrows(ReservationConflictException.class, () -> {
+                    service.createReservation(reservation);
+                }
+        );
+
+        assertEquals("Reservation null has conflict", exception.getMessage());
+        verify(repository).findConflictReservations(
+                anyLong(),
+                any(),
+                any(),
+                eq(ReservationStatus.APPROVED)
+        );
+        verifyNoInteractions(reservationMapper);
+    }
 
     @Test
     void shouldCreateReservationSuccessfully() {

@@ -1,6 +1,5 @@
 package com.example.demo.exception;
 
-import com.example.demo.reservation.dto.Reservation;
 import jakarta.persistence.EntityNotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -20,18 +19,22 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     @ResponseStatus(HttpStatus.NOT_FOUND)
-    public ErrorResponceDto handleGenericException(Exception e) {
+    public ErrorResponseDto handleGenericException(Exception e) {
         log.error("Handle exception", e);
 
-        return new ErrorResponceDto("Internal server error", e.getMessage(), LocalDateTime.now());
+        return new ErrorResponseDto("Internal server error", e.getMessage(), LocalDateTime.now());
     }
 
-    @ExceptionHandler
-    @ResponseStatus(HttpStatus.CONFLICT)
-    public ReservationConflictException handleReservationConflictException(Reservation reservation) {
-       log.error("Handle ReservationConflictException");
+    @ExceptionHandler(ReservationConflictException.class)
+    public ResponseEntity<ErrorResponseDto> handleReservationConflictException(ReservationConflictException ex) {
+       log.error("Reservation conflict", ex);
+        ErrorResponseDto dto = new ErrorResponseDto(
+                "Reservation conflict",
+                ex.getMessage(),
+                LocalDateTime.now()
+        );
 
-       return new ReservationConflictException(reservation);
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(dto);
     }
 
     @ExceptionHandler(EntityNotFoundException.class)
@@ -48,9 +51,7 @@ public class GlobalExceptionHandler {
             IllegalStateException.class,
             MethodArgumentNotValidException.class
     })
-    public ResponseEntity<String> handleBadRequest(
-            Exception e
-    ) {
+    public ResponseEntity<String> handleBadRequest(Exception e) {
         log.error("Handle bad request", e);
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
     }
