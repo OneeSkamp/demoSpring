@@ -8,7 +8,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -63,9 +62,8 @@ public class ReservationController {
     }
 
     @PostMapping("/{id}/approve")
-    public ResponseEntity<Reservation> approveReservation(@PathVariable ("id") Long id) {
+    public Reservation approveReservation(@PathVariable ("id") Long id) {
         log.info("Called approveReservation id={}", id);
-        var reservation = reservationService.approveReservation(id);
-        return ResponseEntity.ok(reservation);
+        return reservationService.approveReservation(id);
     }
 }

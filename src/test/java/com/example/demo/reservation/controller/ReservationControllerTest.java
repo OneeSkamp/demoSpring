@@ -19,7 +19,7 @@ import java.time.LocalDate;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -139,5 +139,87 @@ public class ReservationControllerTest {
                 .andExpect(status().isConflict());
 
         verify(reservationService).createReservation(any());
+    }
+
+    @Test
+    void shouldUpdateReservation() throws Exception {
+
+        Reservation reservationToUpdate = new Reservation(
+                null,
+                10L,
+                5L,
+                LocalDate.now(),
+                LocalDate.now().plusDays(3),
+                null
+        );
+
+
+        Reservation updatedReservation = new Reservation(
+                1L,
+                10L,
+                5L,
+                LocalDate.now(),
+                LocalDate.now().plusDays(3),
+                ReservationStatus.PENDING
+        );
+
+
+        when(reservationService.updateReservation(eq(1L), any(Reservation.class)))
+                .thenReturn(updatedReservation);
+
+
+        String json = objectMapper.writeValueAsString(reservationToUpdate);
+
+
+        mockMvc.perform(put("/reservation/1")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(1))
+                .andExpect(jsonPath("$.status").value("PENDING"));
+
+
+        ArgumentCaptor<Reservation> captor = ArgumentCaptor.forClass(Reservation.class);
+
+        verify(reservationService).updateReservation(eq(1L), captor.capture());
+
+        Reservation actual = captor.getValue();
+
+        assertEquals(10L, actual.userId());
+        assertEquals(5L, actual.roomId());
+        assertNull(actual.id());
+    }
+
+    @Test
+    void shouldDeleteReservation() throws Exception {
+
+        mockMvc.perform(delete("/reservation/1"))
+                .andExpect(status().isNoContent());
+
+        verify(reservationService).deleteReservation(1L);
+        verifyNoMoreInteractions(reservationService);
+    }
+
+    @Test
+    void shouldApproveReservation() throws Exception {
+        Reservation approvedReservation = new Reservation(
+                1L,
+                10L,
+                5L,
+                LocalDate.now(),
+                LocalDate.now().plusDays(3),
+                ReservationStatus.APPROVED
+        );
+
+        when(reservationService.approveReservation(1L)).thenReturn(approvedReservation);
+
+        mockMvc.perform(post("/reservation/1/approve"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(1))
+                .andExpect(jsonPath("$.userId").value(10))
+                .andExpect(jsonPath("$.roomId").value(5))
+                .andExpect(jsonPath("$.status").value("APPROVED"));
+
+        verify(reservationService).approveReservation(1L);
     }
 }
