@@ -5,6 +5,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 
 import java.time.LocalDate;
 import java.util.Optional;
@@ -20,15 +22,10 @@ class ReservationRepositoryTest {
     TestEntityManager entityManager;
 
     @Test
-    void saveTest() {
-        var reservationEntity = new ReservationEntity();
-        reservationEntity.setUserId(3L);
-        reservationEntity.setRoomId(5L);
-        reservationEntity.setStartDate(LocalDate.now());
-        reservationEntity.setEndDate(LocalDate.now().plusDays(3));
-        reservationEntity.setStatus(ReservationStatus.PENDING);
+    void shouldSave() {
+        ReservationEntity entity =
+                saveReservation(3L, 5L, 0, 4, ReservationStatus.PENDING);
 
-        ReservationEntity entity = repository.save(reservationEntity);
         entityManager.flush();
         entityManager.clear();
         Optional<ReservationEntity> entityAfterSave = repository.findById(entity.getId());
@@ -42,30 +39,15 @@ class ReservationRepositoryTest {
     }
 
     @Test
-    void findConflictReservationsTest() {
-        var reservationEntity1 = new ReservationEntity();
-        reservationEntity1.setUserId(3L);
-        reservationEntity1.setRoomId(5L);
-        reservationEntity1.setStartDate(LocalDate.now().plusDays(2));
-        reservationEntity1.setEndDate(LocalDate.now().plusDays(4));
-        reservationEntity1.setStatus(ReservationStatus.APPROVED);
-        ReservationEntity entity1 = repository.save(reservationEntity1);
+    void shouldFindConflictReservations() {
+        ReservationEntity entity1 =
+                saveReservation(3L, 5L, 0, 4, ReservationStatus.APPROVED);
 
-        var reservationEntity2 = new ReservationEntity();
-        reservationEntity2.setUserId(3L);
-        reservationEntity2.setRoomId(5L);
-        reservationEntity2.setStartDate(LocalDate.now());
-        reservationEntity2.setEndDate(LocalDate.now().plusDays(3));
-        reservationEntity2.setStatus(ReservationStatus.APPROVED);
-        ReservationEntity entity2 = repository.save(reservationEntity2);
+        ReservationEntity entity2 =
+                saveReservation(5L, 5L, 0, 3, ReservationStatus.APPROVED);
 
-        var reservationEntity3 = new ReservationEntity();
-        reservationEntity3.setUserId(3L);
-        reservationEntity3.setRoomId(5L);
-        reservationEntity3.setStartDate(LocalDate.now().plusDays(5));
-        reservationEntity3.setEndDate(LocalDate.now().plusDays(7));
-        reservationEntity3.setStatus(ReservationStatus.PENDING);
-        repository.save(reservationEntity3);
+        ReservationEntity entity3 =
+                saveReservation(3L, 6L, 0, 7, ReservationStatus.PENDING);
 
         var conflicts = repository.findConflictReservations(
                 entity1.getRoomId(),
@@ -74,6 +56,134 @@ class ReservationRepositoryTest {
                 entity1.getStatus()
         );
 
-        assertThat(conflicts).contains(entity1.getId(), entity2.getId());
+        assertThat(conflicts).containsExactlyInAnyOrder(entity1.getId(), entity2.getId());
+    }
+
+    @Test
+    void shouldSearchReservationsByRoomId() {
+        ReservationEntity entity1 =
+                saveReservation(3L, 5L, 0, 4, ReservationStatus.APPROVED);
+
+        ReservationEntity entity2 =
+                saveReservation(5L, 5L, 0, 3, ReservationStatus.APPROVED);
+
+        ReservationEntity entity3 =
+                saveReservation(3L, 6L, 0, 7, ReservationStatus.PENDING);
+
+        entityManager.flush();
+        entityManager.clear();
+
+        Page<ReservationEntity> result = repository.searchByFilter(
+                5L,
+                null,
+                PageRequest.of(0, 10)
+        );
+
+        assertThat(result.getContent()).extracting(ReservationEntity::getId)
+                .containsExactlyInAnyOrder(
+                        entity1.getId(),
+                        entity2.getId()
+                );
+
+        assertThat(result.getTotalElements()).isEqualTo(2);
+    }
+
+    @Test
+    void shouldSearchReservationsByUserId() {
+        ReservationEntity entity1 =
+                saveReservation(3L, 5L, 0, 4, ReservationStatus.APPROVED);
+
+        ReservationEntity entity2 =
+                saveReservation(5L, 5L, 0, 3, ReservationStatus.APPROVED);
+
+        ReservationEntity entity3 =
+                saveReservation(3L, 6L, 0, 7, ReservationStatus.PENDING);
+
+        entityManager.flush();
+        entityManager.clear();
+
+        Page<ReservationEntity> result = repository.searchByFilter(
+                null,
+                3L,
+                PageRequest.of(0, 10)
+        );
+
+        assertThat(result.getContent()).extracting(ReservationEntity::getId)
+                .containsExactlyInAnyOrder(entity1.getId(), entity3.getId());
+
+        assertThat(result.getTotalElements()).isEqualTo(2);
+    }
+
+    @Test
+    void shouldSearchReservationsByRoomIdAndUserId() {
+        ReservationEntity entity1 =
+                saveReservation(3L, 5L, 0, 4, ReservationStatus.APPROVED);
+
+        ReservationEntity entity2 =
+                saveReservation(5L, 5L, 0, 3, ReservationStatus.APPROVED);
+
+        ReservationEntity entity3 =
+                saveReservation(3L, 6L, 0, 7, ReservationStatus.PENDING);
+
+        entityManager.flush();
+        entityManager.clear();
+
+        Page<ReservationEntity> result = repository.searchByFilter(
+                5L,
+                3L,
+                PageRequest.of(0, 10)
+        );
+
+        assertThat(result.getContent()).extracting(ReservationEntity::getId)
+                .containsExactlyInAnyOrder(entity1.getId());
+
+        assertThat(result.getTotalElements()).isEqualTo(1);
+    }
+
+    @Test
+    void shouldReturnAllReservationsWhenFiltersAreNull() {
+        ReservationEntity entity1 =
+                saveReservation(3L, 5L, 0, 4, ReservationStatus.APPROVED);
+
+        ReservationEntity entity2 =
+                saveReservation(5L, 5L, 0, 3, ReservationStatus.APPROVED);
+
+        ReservationEntity entity3 =
+                saveReservation(3L, 6L, 0, 7, ReservationStatus.PENDING);
+
+        entityManager.flush();
+        entityManager.clear();
+
+        Page<ReservationEntity> result = repository.searchByFilter(
+                null,
+                null,
+                PageRequest.of(0, 10)
+        );
+
+        assertThat(result.getContent()).extracting(ReservationEntity::getId)
+                .containsExactlyInAnyOrder(entity1.getId(), entity2.getId(), entity3.getId());
+
+        assertThat(result.getTotalElements()).isEqualTo(3);
+    }
+
+    private ReservationEntity saveReservation(
+            Long userId,
+            Long roomId,
+            int startDayOffset,
+            int endDayOffset,
+            ReservationStatus status
+    ) {
+        LocalDate today = LocalDate.now();
+
+        var entity = new ReservationEntity();
+        entity.setUserId(userId);
+        entity.setRoomId(roomId);
+        entity.setStartDate(today.plusDays(startDayOffset));
+        entity.setEndDate(today.plusDays(endDayOffset));
+        entity.setStatus(status);
+
+        return repository.save(entity);
     }
 }
+
+
