@@ -1,19 +1,18 @@
 package com.example.demo.reservation.entity;
 
 import com.example.demo.reservation.enums.ReservationStatus;
+import com.example.demo.room.entity.RoomEntity;
 import jakarta.persistence.*;
-import lombok.Getter;
-import lombok.Setter;
-import lombok.NoArgsConstructor;  // Импортируем аннотацию
-import lombok.AllArgsConstructor; // Импортируем аннотацию
+import lombok.*;
+
 import java.time.LocalDate;
 
 @Table(name = "reservations")
 @Entity
 @Getter
 @Setter
-@NoArgsConstructor  // <--- ВАЖНО: создает пустой конструктор для Hibernate
-@AllArgsConstructor // <--- Создает конструктор со всеми полями (ручной снизу можно удалить)
+@NoArgsConstructor
+@AllArgsConstructor
 public class ReservationEntity {
 
     @Id
@@ -24,8 +23,9 @@ public class ReservationEntity {
     @Column(name = "user_id")
     private Long userId;
 
-    @Column(name = "room_id")
-    private Long roomId;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "room_id")
+    private RoomEntity room;
 
     @Column(name = "start_date")
     private LocalDate startDate;

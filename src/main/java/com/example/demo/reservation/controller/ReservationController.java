@@ -1,7 +1,9 @@
 package com.example.demo.reservation.controller;
 
+import com.example.demo.reservation.dto.CreateReservationRequest;
 import com.example.demo.reservation.dto.Reservation;
 import com.example.demo.reservation.dto.ReservationSearchFilter;
+import com.example.demo.reservation.dto.UpdateReservationRequest;
 import com.example.demo.reservation.service.ReservationService;
 import jakarta.validation.Valid;
 import org.slf4j.Logger;
@@ -33,22 +35,22 @@ public class ReservationController {
             @RequestParam(defaultValue = "10") Integer pageSize,
             @RequestParam(defaultValue = "0") Integer pageNumber
     ) {
-        log.info("Callded getAllReservations");
+        log.info("Called getAllReservations");
         var filter = new ReservationSearchFilter(roomId, userId, pageSize, pageNumber);
         return reservationService.searchAllByFilter(filter);
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public Reservation createReservation(@RequestBody @Valid Reservation reservationToCreate) {
-        log.info("Callded createReservation");
+    public Reservation createReservation(@RequestBody @Valid CreateReservationRequest reservationToCreate) {
+        log.info("Called createReservation");
         return reservationService.createReservation(reservationToCreate);
     }
 
     @PutMapping("/{id}")
     public Reservation updateReservation(
             @PathVariable ("id") Long id,
-            @RequestBody @Valid Reservation reservationToUpdate
+            @RequestBody @Valid UpdateReservationRequest reservationToUpdate
     ) {
         log.info("Called update reservation id={}, reservationToUpdate={}", id, reservationToUpdate);
         return reservationService.updateReservation(id, reservationToUpdate);

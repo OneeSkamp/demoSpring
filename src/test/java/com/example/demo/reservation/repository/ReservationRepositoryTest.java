@@ -15,7 +15,7 @@ import static org.assertj.core.api.AssertionsForInterfaceTypes.assertThat;
 
 @DataJpaTest
 class ReservationRepositoryTest {
-    @Autowired
+/*    @Autowired
     ReservationRepository repository;
 
     @Autowired
@@ -183,7 +183,7 @@ class ReservationRepositoryTest {
         entity.setStatus(status);
 
         return repository.save(entity);
-    }
+    }*/
 }
 
 

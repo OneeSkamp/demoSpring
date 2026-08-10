@@ -1,6 +1,7 @@
 package com.example.demo.reservation.dto;
 
 import com.example.demo.reservation.enums.ReservationStatus;
+import com.example.demo.room.dto.Room;
 import jakarta.validation.constraints.FutureOrPresent;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Null;
@@ -13,14 +14,13 @@ public record Reservation(
         @NotNull
         Long userId,
         @NotNull
-        Long roomId,
+        Room room,
         @FutureOrPresent
         @NotNull
         LocalDate startDate,
         @FutureOrPresent
         @NotNull
         LocalDate endDate,
-
         ReservationStatus status
 ) {
 

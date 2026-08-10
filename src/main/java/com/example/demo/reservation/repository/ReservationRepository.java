@@ -15,7 +15,7 @@ public interface ReservationRepository extends JpaRepository<ReservationEntity, 
 
     @Query("""
     SELECT r FROM ReservationEntity r
-    WHERE (:roomId IS NULL OR r.roomId = :roomId)
+    WHERE (:roomId IS NULL OR r.room.id = :roomId)
       AND (:userId IS NULL OR r.userId = :userId)
 """)
     Page<ReservationEntity> searchByFilter(
@@ -26,15 +26,31 @@ public interface ReservationRepository extends JpaRepository<ReservationEntity, 
 
     @Query("""
         SELECT r.id from ReservationEntity r
-            WHERE r.roomId = :roomId
-            AND :startDate < r.endDate
-            AND r.startDate < :endDate
-            AND r.status = :status
+        WHERE r.room.id = :roomId
+        AND :startDate < r.endDate
+        AND r.startDate < :endDate
+        AND r.status = :status
 """)
     List<Long> findConflictReservations(
             @Param("roomId") Long roomId,
             @Param("startDate") LocalDate startDate,
             @Param("endDate") LocalDate endDate,
             @Param("status") ReservationStatus status
+    );
+
+    @Query("""
+        SELECT r.id from ReservationEntity r
+        WHERE r.room.id = :roomId
+        AND :startDate < r.endDate
+        AND r.startDate < :endDate
+        AND r.status = :status
+        AND r.id <> :excludeReservationId
+""")
+    List<Long> findConflictReservationsExceptReservation(
+            @Param("roomId") Long roomId,
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate,
+            @Param("status") ReservationStatus status,
+            @Param("excludeReservationId") Long excludeReservationId
     );
 }
