@@ -1,6 +1,6 @@
 package com.example.demo.reservation.service;
 
-import com.example.demo.exception.ReservationConflictException;
+import com.example.demo.exception.*;
 import com.example.demo.reservation.dto.CreateReservationRequest;
 import com.example.demo.reservation.dto.Reservation;
 import com.example.demo.reservation.dto.ReservationSearchFilter;
@@ -36,15 +36,13 @@ public class ReservationService {
     }
 
     public Reservation getReservationById(Long id) {
-        ReservationEntity reservationEntity = repository.findById(id).orElseThrow(() -> new NoSuchElementException(
-                "Not found reservation by id = " + id));
+        ReservationEntity reservationEntity = repository.findById(id).orElseThrow(() ->
+                new ReservationNotFoundException(id));
 
         return reservationMapper.toDomain(reservationEntity);
     }
 
-    public Page<Reservation> searchAllByFilter(
-            ReservationSearchFilter filter
-    ) {
+    public Page<Reservation> searchAllByFilter(ReservationSearchFilter filter) {
 
         Pageable pageable = PageRequest.of(filter.pageNumber(), filter.pageSize());
         Page<ReservationEntity> entities = repository.searchByFilter(filter.roomId(), filter.userId(), pageable);
@@ -56,14 +54,14 @@ public class ReservationService {
         validateDates(reservationToCreate.startDate(), reservationToCreate.endDate());
 
         var room = roomRepository.findById(reservationToCreate.roomId())
-                .orElseThrow(() -> new NoSuchElementException("Room not found"));
+                .orElseThrow(() -> new RoomNotFoundException(reservationToCreate.roomId()));
 
         if (isReservationConflict(
                 reservationToCreate.roomId(),
                 reservationToCreate.startDate(),
                 reservationToCreate.endDate()
         )) {
-            throw new ReservationConflictException(
+            throw new RoomAlreadyReservedException(
                     reservationToCreate.roomId(),
                     reservationToCreate.startDate(),
                     reservationToCreate.endDate());
@@ -82,11 +80,10 @@ public class ReservationService {
     public Reservation updateReservation(Long id, UpdateReservationRequest reservationToUpdate) {
         validateDates(reservationToUpdate.startDate(), reservationToUpdate.endDate());
 
-        var reservationEntity = repository.findById(id).orElseThrow(() -> new NoSuchElementException(
-                "Not found reservation by id" + id));
+        var reservationEntity = repository.findById(id).orElseThrow(() -> new ReservationNotFoundException(id));
 
         if  (reservationEntity.getStatus() != ReservationStatus.PENDING ) {
-            throw new IllegalStateException("Cannot modify");
+            throw new ReservationModificationNotAllowedException(id);
         }
 
         if (isReservationConflictExceptReservation(
@@ -95,7 +92,7 @@ public class ReservationService {
                 reservationToUpdate.endDate(),
                 reservationEntity.getId()
         )) {
-            throw new ReservationConflictException(
+            throw new RoomAlreadyReservedException(
                     reservationEntity.getRoom().getId(),
                     reservationToUpdate.startDate(),
                     reservationToUpdate.endDate()
@@ -109,18 +106,16 @@ public class ReservationService {
     }
 
     public void deleteReservation(Long id) {
-        var reservation = repository.findById(id).orElseThrow(() ->
-                new NoSuchElementException("Not found reservation by id " + id));
+        var reservation = repository.findById(id).orElseThrow(() -> new ReservationNotFoundException(id));
 
         repository.delete(reservation);
     }
 
     public Reservation approveReservation(Long id) {
-        var reservationEntity = repository.findById(id).orElseThrow(() -> new NoSuchElementException(
-                "Not found reservation by id" + id));
+        var reservationEntity = repository.findById(id).orElseThrow(() -> new ReservationNotFoundException(id));
 
         if  (reservationEntity.getStatus() != ReservationStatus.PENDING ) {
-            throw new IllegalStateException("Reservation is already approved");
+            throw new ReservationAlreadyApprovedException(id);
         }
 
         if (isReservationConflict(
@@ -128,7 +123,11 @@ public class ReservationService {
                 reservationEntity.getStartDate(),
                 reservationEntity.getEndDate()
         )) {
-            throw new IllegalStateException("Room is already reserved for selected dates");
+            throw new RoomAlreadyReservedException(
+                    reservationEntity.getRoom().getId(),
+                    reservationEntity.getStartDate(),
+                    reservationEntity.getEndDate()
+            );
         }
 
         reservationEntity.setStatus(ReservationStatus.APPROVED);
@@ -165,7 +164,7 @@ public class ReservationService {
 
     private void validateDates(LocalDate startDate, LocalDate endDate) {
         if (!endDate.isAfter(startDate)) {
-            throw new IllegalArgumentException("start date must be 1 day earlier than end date");
+            throw new InvalidReservationPeriodException();
         }
     }
 }

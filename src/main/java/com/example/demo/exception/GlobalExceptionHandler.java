@@ -1,6 +1,5 @@
 package com.example.demo.exception;
 
-import jakarta.persistence.EntityNotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -8,8 +7,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
-import org.springframework.web.bind.annotation.ResponseStatus;
-
 import java.time.LocalDateTime;
 
 @ControllerAdvice
@@ -18,41 +15,59 @@ public class GlobalExceptionHandler {
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     @ExceptionHandler(Exception.class)
-    @ResponseStatus(HttpStatus.NOT_FOUND)
-    public ErrorResponseDto handleGenericException(Exception e) {
-        log.error("Handle exception", e);
+    public ResponseEntity<ErrorResponseDto> handleGenericException(Exception ex) {
+        log.error("Internal server error", ex);
 
-        return new ErrorResponseDto("Internal server error", e.getMessage(), LocalDateTime.now());
+        return buildResponse(HttpStatus.INTERNAL_SERVER_ERROR, "Internal server error", ex);
     }
 
-    @ExceptionHandler(ReservationConflictException.class)
-    public ResponseEntity<ErrorResponseDto> handleReservationConflictException(ReservationConflictException ex) {
-       log.error("Reservation conflict", ex);
-        ErrorResponseDto dto = new ErrorResponseDto(
-                "Reservation conflict",
-                ex.getMessage(),
-                LocalDateTime.now()
-        );
+    @ExceptionHandler(ReservationNotFoundException.class)
+    public ResponseEntity<ErrorResponseDto> handleReservationNotFound(ReservationNotFoundException ex) {
+        log.info(ex.getMessage());
 
-        return ResponseEntity.status(HttpStatus.CONFLICT).body(dto);
+        return buildResponse(HttpStatus.NOT_FOUND, "Reservation not found", ex);
     }
 
-    @ExceptionHandler(EntityNotFoundException.class)
-    public ResponseEntity<String> handleEntityNotFound(
-            Exception e
+    @ExceptionHandler(RoomAlreadyReservedException.class)
+    public ResponseEntity<ErrorResponseDto> handleAlreadyReserved(RoomAlreadyReservedException ex) {
+       log.info(ex.getMessage());
+
+        return buildResponse(HttpStatus.CONFLICT, "Room already reserved", ex);
+    }
+
+    @ExceptionHandler(RoomNotFoundException.class)
+    public ResponseEntity<ErrorResponseDto> handleRoomNotFound(RoomNotFoundException ex) {
+        log.info(ex.getMessage());
+
+        return buildResponse(HttpStatus.NOT_FOUND, "Room not found", ex);
+    }
+
+    @ExceptionHandler(ReservationModificationNotAllowedException.class)
+    public ResponseEntity<ErrorResponseDto> handleModificationNotAllowed(
+            ReservationModificationNotAllowedException ex
     ) {
-        log.error("Handle EntityNotFound exception", e);
+        log.info(ex.getMessage());
 
-        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(e.getMessage());
+        return buildResponse(HttpStatus.NOT_MODIFIED, "Modification not allowed", ex);
     }
 
-    @ExceptionHandler(exception = {
-            IllegalArgumentException.class,
-            IllegalStateException.class,
-            MethodArgumentNotValidException.class
-    })
-    public ResponseEntity<String> handleBadRequest(Exception e) {
-        log.error("Handle bad request", e);
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
+    @ExceptionHandler(InvalidReservationPeriodException.class)
+    public ResponseEntity<ErrorResponseDto> handleInvalidReservationPeriod(
+            InvalidReservationPeriodException ex
+    ) {
+        log.info(ex.getMessage());
+
+        return buildResponse(HttpStatus.BAD_REQUEST, "Invalid reservation period", ex);
+    }
+
+    @ExceptionHandler(exception = {IllegalArgumentException.class, MethodArgumentNotValidException.class})
+    public ResponseEntity<ErrorResponseDto> handleBadRequest(Exception ex) {
+        log.info(ex.getMessage());
+
+        return buildResponse(HttpStatus.BAD_REQUEST, "Bad request", ex);
+    }
+
+    private ResponseEntity<ErrorResponseDto> buildResponse(HttpStatus status, String error, Exception ex) {
+        return ResponseEntity.status(status).body(new ErrorResponseDto(error, ex.getMessage(), LocalDateTime.now()));
     }
 }

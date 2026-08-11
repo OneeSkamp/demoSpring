@@ -1,6 +1,8 @@
 package com.example.demo.reservation.service;
 
-import com.example.demo.exception.ReservationConflictException;
+import com.example.demo.exception.InvalidReservationPeriodException;
+import com.example.demo.exception.ReservationNotFoundException;
+import com.example.demo.exception.RoomAlreadyReservedException;
 import com.example.demo.reservation.dto.CreateReservationRequest;
 import com.example.demo.reservation.dto.Reservation;
 import com.example.demo.reservation.entity.ReservationEntity;
@@ -10,7 +12,6 @@ import com.example.demo.reservation.repository.ReservationRepository;
 import com.example.demo.room.dto.Room;
 import com.example.demo.room.entity.RoomEntity;
 import com.example.demo.room.repository.RoomRepository;
-import jakarta.persistence.EntityExistsException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -21,7 +22,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.time.LocalDate;
 import java.util.Collections;
 import java.util.List;
-import java.util.NoSuchElementException;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -83,11 +83,11 @@ class ReservationServiceTest {
         Long reservationId = 999L;
 
         when(repository.findById(reservationId)).thenReturn(Optional.empty());
-        NoSuchElementException exception = assertThrows(NoSuchElementException.class, () -> {
+        ReservationNotFoundException exception = assertThrows(ReservationNotFoundException.class, () -> {
                             service.getReservationById(reservationId);
                         }
                 );
-        assertEquals("Not found reservation by id = " + reservationId, exception.getMessage());
+        assertEquals("Reservation with id " + reservationId + " not found", exception.getMessage());
         verify(repository).findById(reservationId);
         verifyNoInteractions(reservationMapper);
     }
@@ -101,12 +101,12 @@ class ReservationServiceTest {
                 LocalDate.now().minusDays(1)
         );
 
-        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> {
+        InvalidReservationPeriodException exception = assertThrows(InvalidReservationPeriodException.class, () -> {
                     service.createReservation(reservation);
                 }
         );
 
-        assertEquals("start date must be 1 day earlier than end date", exception.getMessage());
+        assertEquals("Start date must be 1 day earlier than end date", exception.getMessage());
         verifyNoInteractions(repository);
         verifyNoInteractions(reservationMapper);
         verifyNoInteractions(roomRepository);
@@ -130,12 +130,12 @@ class ReservationServiceTest {
                 eq(ReservationStatus.APPROVED)
         )).thenReturn(List.of(1L));
 
-        ReservationConflictException exception = assertThrows(ReservationConflictException.class, () -> {
+        RoomAlreadyReservedException exception = assertThrows(RoomAlreadyReservedException.class, () -> {
                     service.createReservation(reservation);
                 }
         );
 
-        assertEquals("Room 5 has conflict", exception.getMessage());
+        assertEquals("Room " + reservation.roomId() + " is already reserved", exception.getMessage());
         verify(roomRepository).findById(5L);
 
         verify(repository).findConflictReservations(

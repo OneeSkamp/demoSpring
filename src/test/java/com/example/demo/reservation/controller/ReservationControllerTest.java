@@ -1,6 +1,6 @@
 package com.example.demo.reservation.controller;
 
-import com.example.demo.exception.ReservationConflictException;
+import com.example.demo.exception.RoomAlreadyReservedException;
 import com.example.demo.reservation.dto.CreateReservationRequest;
 import com.example.demo.reservation.dto.Reservation;
 import com.example.demo.reservation.dto.UpdateReservationRequest;
@@ -14,7 +14,6 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import tools.jackson.databind.ObjectMapper;
 
 import java.time.LocalDate;
@@ -130,7 +129,7 @@ public class ReservationControllerTest {
         );
 
         when(reservationService.createReservation(any(CreateReservationRequest.class)))
-                .thenThrow(new ReservationConflictException(
+                .thenThrow(new RoomAlreadyReservedException(
                         request.roomId(),
                         request.startDate(),
                         request.endDate())
