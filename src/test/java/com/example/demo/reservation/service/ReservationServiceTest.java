@@ -1,11 +1,15 @@
 package com.example.demo.reservation.service;
 
 import com.example.demo.exception.ReservationConflictException;
+import com.example.demo.reservation.dto.CreateReservationRequest;
 import com.example.demo.reservation.dto.Reservation;
 import com.example.demo.reservation.entity.ReservationEntity;
 import com.example.demo.reservation.enums.ReservationStatus;
 import com.example.demo.reservation.mapper.ReservationMapper;
 import com.example.demo.reservation.repository.ReservationRepository;
+import com.example.demo.room.dto.Room;
+import com.example.demo.room.entity.RoomEntity;
+import com.example.demo.room.repository.RoomRepository;
 import jakarta.persistence.EntityExistsException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -17,17 +21,19 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.time.LocalDate;
 import java.util.Collections;
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class ReservationServiceTest {
-/*
     @Mock
     private ReservationRepository repository;
+
+    @Mock
+    private RoomRepository roomRepository;
 
     @Mock
     private ReservationMapper reservationMapper;
@@ -44,14 +50,14 @@ class ReservationServiceTest {
 
         entity.setId(reservationId);
         entity.setUserId(10L);
-        entity.setRoomId(5L);
+        entity.setRoom(createRoomEntity(5L, "Deluxe"));
         entity.setStartDate(LocalDate.now());
         entity.setEndDate(LocalDate.now().plusDays(3));
 
         Reservation reservation = new Reservation(
                 reservationId,
                 10L,
-                5L,
+                createRoom(5L, "Deluxe"),
                 LocalDate.now(),
                 LocalDate.now().plusDays(3),
                 null
@@ -68,6 +74,8 @@ class ReservationServiceTest {
         verify(repository).findById(reservationId);
 
         verify(reservationMapper).toDomain(entity);
+
+        verifyNoMoreInteractions(repository, reservationMapper);
     }
 
     @Test
@@ -75,7 +83,7 @@ class ReservationServiceTest {
         Long reservationId = 999L;
 
         when(repository.findById(reservationId)).thenReturn(Optional.empty());
-        EntityExistsException exception = assertThrows(EntityExistsException.class, () -> {
+        NoSuchElementException exception = assertThrows(NoSuchElementException.class, () -> {
                             service.getReservationById(reservationId);
                         }
                 );
@@ -85,37 +93,12 @@ class ReservationServiceTest {
     }
 
     @Test
-    void shouldThrowExceptionWhenReservationHasStatus() {
-        Reservation reservation = new Reservation(
-                null,
-                10L,
-                5L,
-                LocalDate.now(),
-                LocalDate.now().plusDays(3),
-                ReservationStatus.APPROVED
-        );
-
-        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> {
-                    service.createReservation(reservation);
-                }
-        );
-
-        assertEquals("status should be empty", exception.getMessage());
-        verifyNoInteractions(repository);
-        verifyNoInteractions(reservationMapper);
-    }
-
-
-
-    @Test
     void shouldThrowExceptionWhenEndDateBeforeStartDate() {
-        Reservation reservation = new Reservation(
-                null,
+        CreateReservationRequest reservation = new CreateReservationRequest(
                 10L,
                 5L,
                 LocalDate.now(),
-                LocalDate.now().minusDays(1),
-                null
+                LocalDate.now().minusDays(1)
         );
 
         IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> {
@@ -126,18 +109,19 @@ class ReservationServiceTest {
         assertEquals("start date must be 1 day earlier than end date", exception.getMessage());
         verifyNoInteractions(repository);
         verifyNoInteractions(reservationMapper);
+        verifyNoInteractions(roomRepository);
     }
 
     @Test
     void shouldThrowExceptionWhenRoomAlreadyReserved() {
-        Reservation reservation = new Reservation(
-                null,
+        CreateReservationRequest reservation = new CreateReservationRequest(
                 10L,
                 5L,
                 LocalDate.now(),
-                LocalDate.now().plusDays(3),
-                null
+                LocalDate.now().plusDays(3)
         );
+
+        when(roomRepository.findById(5L)).thenReturn(Optional.of(createRoomEntity(5L, "Deluxe")));
 
         when(repository.findConflictReservations(
                 anyLong(),
@@ -151,64 +135,98 @@ class ReservationServiceTest {
                 }
         );
 
-        assertEquals("Reservation null has conflict", exception.getMessage());
+        assertEquals("Room 5 has conflict", exception.getMessage());
+        verify(roomRepository).findById(5L);
+
         verify(repository).findConflictReservations(
                 anyLong(),
                 any(),
                 any(),
                 eq(ReservationStatus.APPROVED)
         );
+
+        verify(repository, never()).save(any());
+
         verifyNoInteractions(reservationMapper);
     }
 
     @Test
     void shouldCreateReservationSuccessfully() {
-
-        ReservationEntity entity = new ReservationEntity();
-
-        Reservation reservation = new Reservation(
-                null,
+        CreateReservationRequest request = new CreateReservationRequest(
                 10L,
                 5L,
-                LocalDate.of(2026, 8, 1),
-                LocalDate.of(2026, 8, 5),
-                null
+                LocalDate.now(),
+                LocalDate.now().plusDays(3)
         );
 
-        Reservation reservationToEquals = new Reservation(
-                null,
+        RoomEntity roomEntity = createRoomEntity(5L, "Deluxe");
+
+        ReservationEntity savedEntity = new ReservationEntity();
+        savedEntity.setId(1L);
+        savedEntity.setUserId(10L);
+        savedEntity.setRoom(roomEntity);
+        savedEntity.setStartDate(request.startDate());
+        savedEntity.setEndDate(request.endDate());
+        savedEntity.setStatus(ReservationStatus.PENDING);
+
+        Reservation expected = new Reservation(
+                1L,
                 10L,
-                5L,
-                LocalDate.of(2026, 8, 1),
-                LocalDate.of(2026, 8, 5),
+                createRoom(5L, "Deluxe"),
+                request.startDate(),
+                request.endDate(),
                 ReservationStatus.PENDING
         );
 
+        when(roomRepository.findById(5L)).thenReturn(Optional.of(roomEntity));
 
         when(repository.findConflictReservations(
                 anyLong(),
                 any(),
                 any(),
-                any()
+                eq(ReservationStatus.APPROVED)
         )).thenReturn(Collections.emptyList());
 
+        when(repository.save(any(ReservationEntity.class))).thenReturn(savedEntity);
 
-        when(reservationMapper.toEntity(reservation)).thenReturn(entity);
-
-        when(repository.save(any(ReservationEntity.class))).thenReturn(entity);
-
-        when(reservationMapper.toDomain(entity)).thenReturn(reservationToEquals);
+        when(reservationMapper.toDomain(savedEntity)).thenReturn(expected);
 
         ArgumentCaptor<ReservationEntity> captor = ArgumentCaptor.forClass(ReservationEntity.class);
 
-        Reservation result = service.createReservation(reservation);
+        Reservation result = service.createReservation(request);
+
+        verify(roomRepository).findById(5L);
+
+        verify(repository).findConflictReservations(
+                anyLong(),
+                any(),
+                any(),
+                eq(ReservationStatus.APPROVED)
+        );
 
         verify(repository).save(captor.capture());
 
-        ReservationEntity savedEntity = captor.getValue();
+        ReservationEntity actualEntity = captor.getValue();
 
-        assertEquals(ReservationStatus.PENDING, savedEntity.getStatus());
+        assertEquals(10L, actualEntity.getUserId());
+        assertEquals(ReservationStatus.PENDING, actualEntity.getStatus());
+        assertEquals(request.startDate(), actualEntity.getStartDate());
+        assertEquals(request.endDate(), actualEntity.getEndDate());
 
-        assertEquals(reservationToEquals, result);
-    }*/
+        assertSame(roomEntity, actualEntity.getRoom());
+
+        assertEquals(expected, result);
+
+        verify(reservationMapper).toDomain(savedEntity);
+
+        verifyNoMoreInteractions(roomRepository, repository, reservationMapper);
+    }
+
+    private Room createRoom(Long id, String name) {
+        return new Room(id, name);
+    }
+
+    private RoomEntity createRoomEntity(Long id, String name) {
+        return new RoomEntity(id, name);
+    }
 }
